@@ -15,6 +15,8 @@ let latestCount = -1;
 let lastRead = 0;
 let pauseUntil = 0;
 let unblock;
+let retryAt = 0;
+let retryTimer;
 let pending = null;
 
 // The tab keeps only the last unresolved operation. The total always comes from D1.
@@ -36,20 +38,33 @@ function show(text, action = '', success = false) {
   feedback.classList.toggle('success', success);
   retry.hidden = !action;
   retry.textContent = action;
-  retry.disabled = busy || Date.now() < pauseUntil;
+  retry.disabled = busy || Date.now() < Math.max(pauseUntil, retryAt);
 }
 
 function controls() {
   const locked = busy || Date.now() < pauseUntil;
-  send.disabled = heart.disabled = retry.disabled = locked;
+  send.disabled = heart.disabled = locked;
+  retry.disabled = locked || Date.now() < retryAt;
   send.setAttribute('aria-busy', String(busy));
   send.querySelector('span').textContent = busy ? 'Отправляем…' : 'Отправить реакцию';
 }
 
-function cooldown(seconds) {
+function cooldown(seconds, after) {
   clearTimeout(unblock);
   pauseUntil = Date.now() + seconds * 1000;
-  unblock = setTimeout(controls, seconds * 1000 + 50);
+  unblock = setTimeout(() => {
+    controls();
+    if (after && !busy) after();
+  }, seconds * 1000 + 50);
+}
+
+function postponeRetry(seconds = 0, after) {
+  clearTimeout(retryTimer);
+  retryAt = Date.now() + seconds * 1000;
+  if (seconds > 0) retryTimer = setTimeout(() => {
+    controls();
+    if (after && !busy) after();
+  }, seconds * 1000 + 50);
 }
 
 function showCount(value) {
@@ -83,7 +98,7 @@ async function request(path, id) {
 function setNotice(ready) {
   notice.textContent = ready
     ? 'Нажатие отправляет уведомление владельцу сайта в Telegram.'
-    : 'При нажатии уведомление для владельца сайта встанет в очередь до подключения Telegram.';
+    : 'При нажатии уведомление владельцу сайта сохранится до подключения Telegram.';
 }
 
 function describePending() {
@@ -129,7 +144,7 @@ function animateHeart() {
 }
 
 async function react(repeat = false) {
-  if (busy || Date.now() < pauseUntil) return;
+  if (busy || Date.now() < pauseUntil || (repeat && Date.now() < retryAt)) return;
   animateHeart();
   if (!navigator.onLine) {
     show('Нет интернета. Проверь подключение и повтори попытку.', pending ? 'Повторить' : '');
@@ -137,6 +152,7 @@ async function react(repeat = false) {
   }
   // An unknown outcome must be resolved with the same key even after a reload.
   const operation = pending && (repeat || !pending.saved) ? pending : { id: crypto.randomUUID(), saved: false };
+  postponeRetry();
   remember(operation);
   busy = true;
   controls();
@@ -144,18 +160,23 @@ async function react(repeat = false) {
   try {
     const { status, data } = await request('/api/reaction', operation.id);
     if (status === 429) {
+      showCount(data.count);
       if (data.saved === true) remember({ id: operation.id, saved: true });
       const wait = Math.max(1, Number(data.retryAfter) || 10);
-      cooldown(wait);
+      cooldown(wait, () => show('Теперь можно повторить попытку.', 'Повторить'));
       show('Слишком много нажатий. Повтори через ' + wait + ' с.', 'Повторить');
     } else if (status === 202 && ['pending', 'unconfigured'].includes(data.delivery)) {
       showCount(data.count);
       remember({ id: operation.id, saved: true });
       setNotice(data.delivery !== 'unconfigured');
       cooldown(1.2);
-      show(data.delivery === 'pending'
-        ? 'Реакция учтена. Telegram пока не подтвердил доставку.'
-        : 'Реакция учтена. Уведомление ждёт подключения Telegram.', 'Повторить доставку');
+      if (data.delivery === 'pending') {
+        const delay = Math.max(1, Number(data.retryAfter) || 5);
+        postponeRetry(delay, () => show('Реакция учтена. Можно повторить доставку.', 'Повторить доставку'));
+        show('Реакция учтена. Уведомление в очереди. Повтор доступен через ' + delay + ' с.', 'Повторить доставку');
+      } else {
+        show('Реакция учтена. Уведомление ждёт подключения Telegram.', 'Повторить доставку');
+      }
     } else if ((status === 201 || status === 200) && data.delivery === 'sent') {
       showCount(data.count);
       remember(null);

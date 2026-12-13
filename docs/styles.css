@@ -104,7 +104,7 @@ button:disabled { cursor: wait; }
 .orbit::before {
   content: "";
   position: absolute;
-  inset: -28%;
+  inset: -26%;
   background: radial-gradient(circle, #fffdfa 1%, #ffedfa77 48%, transparent 70%);
   z-index: -1;
 }
@@ -207,18 +207,14 @@ h1 { margin: .38rem 0 0; font-size: clamp(1rem, 2.2svh, 1.18rem); font-weight: 4
   .send:hover:not(:disabled) { filter: brightness(1.06); transform: translateY(-2px); }
 }
 .notice {
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  gap: .35rem;
+  text-wrap: balance;
   margin: 1.25rem auto 0;
-  max-width: 20rem;
+  max-width: min(100%, 20rem);
   color: #694859;
   font-size: .92rem;
   line-height: 1.48;
 }
-.notice span { text-wrap: balance; }
-.notice svg { flex: 0 0 1.08rem; margin-top: .13rem; }
+.notice svg { width: 1.08rem; vertical-align: -.2em; margin-right: .04rem; }
 .feedback { min-height: 4.7rem; font-size: .96rem; font-weight: 700; margin-top: .85rem; max-width: 24rem; }
 .feedback p { margin: 0; text-wrap: balance; }
 .feedback.success { color: #a01552; font-size: 1.12rem; }
