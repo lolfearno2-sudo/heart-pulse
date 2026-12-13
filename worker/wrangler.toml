@@ -1,0 +1,18 @@
+name = "heart-pulse-api"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[observability]
+enabled = false
+
+[vars]
+ALLOWED_ORIGIN = "https://lolfearno2-sudo.github.io"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "heart-pulse"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
+
+[triggers]
+crons = ["*/5 * * * *"]
