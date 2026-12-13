@@ -45,9 +45,10 @@ async function register(db, key) {
 
 async function postJSON(url, payload, headers = {}) {
   const response = await fetch(url, {
-    method: 'POST', redirect: 'error', signal: AbortSignal.timeout(8000),
+    method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(8000),
     headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(payload)
   });
+  if (response.status >= 300 && response.status < 400) return { ok: false, retry: 0 };
   const result = await response.json();
   return { ok: response.ok && result.ok === true, retry: Number(result.parameters?.retry_after) || 0 };
 }

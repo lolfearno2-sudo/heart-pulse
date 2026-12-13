@@ -31,13 +31,14 @@ export default {
     if (!env.BOT_TOKEN || !env.CHAT_ID) return Response.json({ ok: false }, { status: 503 });
     try {
       const result = await fetch('https://api.telegram.org/bot' + env.BOT_TOKEN + '/sendMessage', {
-        method: 'POST', redirect: 'error', signal: AbortSignal.timeout(6000),
+        method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(6000),
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           chat_id: env.CHAT_ID,
           text: '💗 Получена новая реакция!\n\nОбщее количество реакций: ' + count
         })
       });
+      if (result.status >= 300 && result.status < 400) return Response.json({ ok: false }, { status: 502 });
       const body = await result.json();
       if (result.ok && body.ok === true) return Response.json({ ok: true });
       const delay = Number(body.parameters?.retry_after) || 0;

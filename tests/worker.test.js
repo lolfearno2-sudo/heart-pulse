@@ -198,3 +198,25 @@ test('signed handoff reaches the intended chat, tampered counts are refused', as
   assert.equal(rejected, 403);
   assert.deepEqual(messages, [{ chat_id: 'testing', text: '💗 Получена новая реакция!\n\nОбщее количество реакций: 1' }]);
 });
+
+test('Workers use manual redirects and never forward Telegram credentials to another host', async () => {
+  const env = environment();
+  let requests = 0;
+  let mode;
+  globalThis.fetch = async (_, options) => {
+    requests++;
+    mode = options.redirect;
+    return Response.redirect('https://unrelated.invalid/', 307);
+  };
+  const id = crypto.randomUUID();
+  const response = await post(env, id);
+  assert.equal(mode, 'manual');
+  assert.equal(response.status, 202);
+  assert.equal((await response.json()).delivery, 'pending');
+  assert.equal(await count(env), 1);
+  assert.equal(requests, 1);
+  env.DB.sql.exec('UPDATE reactions SET next_try=0');
+  globalThis.fetch = success;
+  assert.equal((await (await post(env, id)).json()).delivery, 'sent');
+  assert.equal(await count(env), 1);
+});
